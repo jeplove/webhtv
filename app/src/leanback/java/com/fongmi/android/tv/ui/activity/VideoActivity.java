@@ -392,6 +392,7 @@ public class VideoActivity extends PlaybackActivity implements CustomKeyDownVod.
     private View mDialogReturnFocus;
     private Result mPendingDetail;
     private Result mPendingPlayer;
+    private boolean mPendingManualEpisodeStart;
     private boolean mPendingExplicitEpisodeHistoryMatch;
     private String mContextWallUrl;
     private String mContextWallLockedUrl;
@@ -679,6 +680,10 @@ public class VideoActivity extends PlaybackActivity implements CustomKeyDownVod.
         setPlayerKernel();
         setDecode();
         setLut();
+        if (mPendingManualEpisodeStart) {
+            mPendingManualEpisodeStart = false;
+            player().requestManualEpisodeStart();
+        }
         if (!detailRequested) checkId();
         if (mPendingDetail != null) {
             Result result = mPendingDetail;
@@ -1753,7 +1758,10 @@ public class VideoActivity extends PlaybackActivity implements CustomKeyDownVod.
         SpiderDebug.log("video-episode", "select old=%s new=%s focus=%s scroll=%s name=%s", oldPosition, newPosition, mBinding.episode.hasFocus(), scrollToEpisode, item.getName());
         if (scrollToEpisode && !mBinding.episode.hasFocus()) scrollToEpisode(newPosition);
         if (isFullscreen()) Notify.show(getString(R.string.play_ready, item.getName()));
-        if (manualStart && player() != null) player().requestManualEpisodeStart();
+        if (manualStart) {
+            if (service() != null) player().requestManualEpisodeStart();
+            else mPendingManualEpisodeStart = true;
+        }
         onRefresh();
     }
 
@@ -3753,12 +3761,14 @@ public class VideoActivity extends PlaybackActivity implements CustomKeyDownVod.
         cancelKeySeek();
         Flag targetFlag = mFlagAdapter.getItemCount() == 0 ? null : getFlag();
         Episode targetEpisode = targetFlag == null || mEpisodeAdapter.getItemCount() == 0 ? null : getEpisode();
-        var prepared = targetEpisode == null || player() == null ? null : mNextEpisodePreload.takePrepared(
+        var prepared = targetEpisode == null || service() == null ? null : mNextEpisodePreload.takePrepared(
                 player().getPlayer(), getHistoryKey(), getKey(), targetFlag.getFlag(),
                 getEpisodePlayFlag(targetFlag, targetEpisode), targetEpisode.getUrl());
         if (savePrevious) saveHistory();
-        player().stop();
-        player().clear();
+        if (service() != null) {
+            player().stop();
+            player().clear();
+        }
         mClock.setCallback(null);
         clearLyrics();
         clearKaraokeState();

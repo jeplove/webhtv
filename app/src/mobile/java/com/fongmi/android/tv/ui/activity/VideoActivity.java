@@ -278,6 +278,7 @@ public class VideoActivity extends PlaybackActivity implements AudioMiniSession.
     private String mArtworkRequestOwner;
     private Vod mPendingDetailVod;
     private Result mPendingPlayerResult;
+    private boolean mPendingManualEpisodeStart;
     private int mAudioArtworkColor = Color.rgb(55, 45, 68);
     private final Map<String, String> mAudioQueueFlags = new HashMap<>();
     private final Map<String, String> mAudioQueueTitles = new HashMap<>();
@@ -713,6 +714,10 @@ public class VideoActivity extends PlaybackActivity implements AudioMiniSession.
         setPlayerKernel();
         setDecode();
         setLut();
+        if (mPendingManualEpisodeStart) {
+            mPendingManualEpisodeStart = false;
+            player().requestManualEpisodeStart();
+        }
         applyDeferredFullscreenOrientation();
         checkLand();
         if (mAudioMiniMode) AudioMiniSession.INSTANCE.show(this);
@@ -1922,7 +1927,10 @@ public class VideoActivity extends PlaybackActivity implements AudioMiniSession.
         if (flag != null) setEpisodeAdapter(flag.getEpisodes());
         applyAudioQueueMetadata(item);
         if (isFullscreen()) Notify.show(getString(R.string.play_ready, item.getName()));
-        if (manualStart && player() != null) player().requestManualEpisodeStart();
+        if (manualStart) {
+            if (service() != null) player().requestManualEpisodeStart();
+            else mPendingManualEpisodeStart = true;
+        }
         onRefresh();
     }
 
@@ -4443,12 +4451,14 @@ public class VideoActivity extends PlaybackActivity implements AudioMiniSession.
         mVodEpisodeQueue.cancel();
         Flag targetFlag = mFlagAdapter.getItemCount() == 0 ? null : getFlag();
         Episode targetEpisode = targetFlag == null || mEpisodeAdapter.getItemCount() == 0 ? null : getEpisode();
-        var prepared = targetEpisode == null || player() == null ? null : mNextEpisodePreload.takePrepared(
+        var prepared = targetEpisode == null || service() == null ? null : mNextEpisodePreload.takePrepared(
                 player().getPlayer(), getHistoryKey(), getKey(), targetFlag.getFlag(),
                 getEpisodePlayFlag(targetFlag, targetEpisode), targetEpisode.getUrl());
         if (savePrevious) saveHistory();
-        player().stop();
-        player().clear();
+        if (service() != null) {
+            player().stop();
+            player().clear();
+        }
         mClock.setCallback(null);
         clearLyrics();
         clearKaraokeState();
