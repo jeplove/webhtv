@@ -2198,11 +2198,13 @@ public class VideoActivity extends PlaybackActivity implements CustomKeyDownVod.
     }
 
     private void onCodecCapability() {
+        if (service() == null) return;
         CodecCapabilityDialog.show(this, player());
         hideControl();
     }
 
     private void onSetting() {
+        if (service() == null) return;
         ControlDialog.create().parent(mBinding).history(mHistory).parse(isUseParse()).player(player()).show(this);
     }
 
@@ -2228,6 +2230,7 @@ public class VideoActivity extends PlaybackActivity implements CustomKeyDownVod.
     }
 
     private void checkPlay() {
+        if (service() == null) return;
         setR1Callback();
         if (player().isPlaying()) onPaused();
         else if (player().isEmpty()) onRefresh();
@@ -2927,6 +2930,7 @@ public class VideoActivity extends PlaybackActivity implements CustomKeyDownVod.
     }
 
     private void onRepeat() {
+        if (service() == null) return;
         player().setRepeatOne(!player().isRepeatOne());
         mBinding.control.action.repeat.setSelected(player().isRepeatOne());
         setAudioRepeatSelected(player().isRepeatOne());
@@ -3511,6 +3515,7 @@ public class VideoActivity extends PlaybackActivity implements CustomKeyDownVod.
 
     @Override
     public void onRepeatModeChanged(int repeatMode) {
+        if (service() == null) return;
         mBinding.control.action.repeat.setSelected(player().isRepeatOne());
         setAudioRepeatSelected(player().isRepeatOne());
     }
@@ -3741,6 +3746,7 @@ public class VideoActivity extends PlaybackActivity implements CustomKeyDownVod.
     }
 
     private void onReplay() {
+        if (service() == null) return;
         cancelKeySeek();
         mHistory.setPosition(C.TIME_UNSET);
         if (player().isEmpty()) onRefresh();
@@ -3788,6 +3794,7 @@ public class VideoActivity extends PlaybackActivity implements CustomKeyDownVod.
     }
 
     private void onOpening() {
+        if (service() == null) return;
         long position = player().getPosition();
         long duration = player().getDuration();
         if (player().canSetOpening(position, duration)) setOpening(position);
@@ -3807,6 +3814,7 @@ public class VideoActivity extends PlaybackActivity implements CustomKeyDownVod.
     }
 
     private void onEnding() {
+        if (service() == null) return;
         long position = player().getPosition();
         long duration = player().getDuration();
         if (player().canSetEnding(position, duration)) setEnding(duration - position);
@@ -4026,7 +4034,7 @@ public class VideoActivity extends PlaybackActivity implements CustomKeyDownVod.
         mBinding.control.getRoot().setVisibility(View.GONE);
         updateCustomButtonVisibility();
         if (mOsd != null) mOsd.setControlsVisible(false);
-        if (player().isPlaying()) mBinding.widget.top.setVisibility(View.GONE);
+        if (service() != null && player().isPlaying()) mBinding.widget.top.setVisibility(View.GONE);
         App.removeCallbacks(mR1);
     }
 
@@ -4194,8 +4202,10 @@ public class VideoActivity extends PlaybackActivity implements CustomKeyDownVod.
         if (Setting.isIncognito() && mHistory.getKey().equals(getHistoryKey())) mHistory.delete();
         mBinding.control.action.opening.setText(mHistory.getOpening() <= 0 ? getString(R.string.play_op) : Util.timeMs(mHistory.getOpening()));
         mBinding.control.action.ending.setText(mHistory.getEnding() <= 0 ? getString(R.string.play_ed) : Util.timeMs(mHistory.getEnding()));
-        mBinding.control.action.speed.setText(player().setSpeed(PlayerSetting.getDefaultSpeed()));
-        mHistory.setSpeed(player().getSpeed());
+        if (service() != null) {
+            mBinding.control.action.speed.setText(player().setSpeed(PlayerSetting.getDefaultSpeed()));
+            mHistory.setSpeed(player().getSpeed());
+        }
         mHistory.setVodName(item.getName());
         PlaybackEventCollector.get().updateHistory(mHistory);
         setArtwork(getInitialArtwork(item));
@@ -6103,6 +6113,7 @@ public class VideoActivity extends PlaybackActivity implements CustomKeyDownVod.
 
     @Override
     protected void onSizeChanged(VideoSize size) {
+        if (service() == null) return;
         applyResizeMode(getScale());
         mBinding.widget.size.setText(player().getSizeText());
     }
@@ -6114,12 +6125,14 @@ public class VideoActivity extends PlaybackActivity implements CustomKeyDownVod.
 
     @Override
     public void onSubtitleClick() {
+        if (service() == null) return;
         SubtitleDialog.create().view(mBinding.exo.getSubtitleView()).player(player()).show(this);
         App.post(this::hideControl, 100);
     }
 
     @Override
     public void onTimeChanged(long time) {
+        if (service() == null) return;
         updateNextEpisodePreload();
         if (!isOwner()) return;
         refreshMpvDecodeText();
@@ -6859,6 +6872,7 @@ public class VideoActivity extends PlaybackActivity implements CustomKeyDownVod.
 
     @Override
     public void onSeeking(long time) {
+        if (service() == null) return;
         mBinding.widget.center.setVisibility(View.VISIBLE);
         mBinding.widget.duration.setText(player().getDurationTime());
         mBinding.widget.position.setText(player().getPositionTime(time));
@@ -6874,7 +6888,7 @@ public class VideoActivity extends PlaybackActivity implements CustomKeyDownVod.
 
     @Override
     public void onSpeedUp() {
-        if (!player().isPlaying()) return;
+        if (service() == null || !player().isPlaying()) return;
         mBinding.widget.speed.setVisibility(View.VISIBLE);
         mBinding.widget.speed.startAnimation(ResUtil.getAnim(R.anim.forward));
         mBinding.control.action.speed.setText(player().setSpeed(PlayerSetting.getSpeed()));
@@ -6883,6 +6897,7 @@ public class VideoActivity extends PlaybackActivity implements CustomKeyDownVod.
 
     @Override
     public void onSpeedEnd() {
+        if (service() == null) return;
         mBinding.widget.speed.clearAnimation();
         mBinding.widget.speed.setVisibility(View.GONE);
         mBinding.control.action.speed.setText(player().getSpeedText());
@@ -6891,6 +6906,7 @@ public class VideoActivity extends PlaybackActivity implements CustomKeyDownVod.
 
     @Override
     public void onKeyUp() {
+        if (service() == null) return;
         long position = player().getPosition();
         long duration = player().getDuration();
         if (player().canSetOpening(position, duration)) {
@@ -6909,6 +6925,7 @@ public class VideoActivity extends PlaybackActivity implements CustomKeyDownVod.
 
     @Override
     public void onKeyCenter() {
+        if (service() == null) return;
         if (player().isPlaying()) onPaused();
         else if (player().isEmpty()) onRefresh();
         else onPlay();
@@ -6926,6 +6943,7 @@ public class VideoActivity extends PlaybackActivity implements CustomKeyDownVod.
     }
 
     public void onCasted() {
+        if (service() == null) return;
         cancelKeySeek();
         clearLyrics();
         clearKaraokeState();
@@ -6933,6 +6951,7 @@ public class VideoActivity extends PlaybackActivity implements CustomKeyDownVod.
     }
 
     public void onShare(CharSequence title) {
+        if (service() == null) return;
         PlayerHelper.share(this, player().getUrl(), player().getHeaders(), title);
         setRedirect(true);
     }

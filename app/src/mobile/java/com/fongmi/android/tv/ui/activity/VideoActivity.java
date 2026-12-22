@@ -2346,6 +2346,7 @@ public class VideoActivity extends PlaybackActivity implements AudioMiniSession.
     }
 
     private void checkPlay() {
+        if (service() == null) return;
         setR1Callback();
         debugPlaybackControl("checkPlay");
         if (player().isPlaying()) onPaused();
@@ -2432,6 +2433,7 @@ public class VideoActivity extends PlaybackActivity implements AudioMiniSession.
     }
 
     private void onSetting() {
+        if (service() == null) return;
         setTrackVisible();
         ControlDialog.create().parent(mBinding).history(mHistory).parse(isUseParse()).player(player()).show(this);
     }
@@ -4324,6 +4326,7 @@ public class VideoActivity extends PlaybackActivity implements AudioMiniSession.
     }
 
     private void onRepeat() {
+        if (service() == null) return;
         player().setRepeatOne(!player().isRepeatOne());
         mBinding.control.action.repeat.setSelected(player().isRepeatOne());
         setAudioRepeatSelected(player().isRepeatOne());
@@ -4331,6 +4334,7 @@ public class VideoActivity extends PlaybackActivity implements AudioMiniSession.
 
     @Override
     public void onRepeatModeChanged(int repeatMode) {
+        if (service() == null) return;
         mBinding.control.action.repeat.setSelected(player().isRepeatOne());
         setAudioRepeatSelected(player().isRepeatOne());
     }
@@ -4433,6 +4437,7 @@ public class VideoActivity extends PlaybackActivity implements AudioMiniSession.
     }
 
     private void onReplay() {
+        if (service() == null) return;
         mHistory.setPosition(C.TIME_UNSET);
         if (player().isEmpty()) onRefresh();
         else player().setMediaItem();
@@ -4541,6 +4546,7 @@ public class VideoActivity extends PlaybackActivity implements AudioMiniSession.
     }
 
     private void onEnding() {
+        if (service() == null) return;
         long position = player().getPosition();
         long duration = player().getDuration();
         if (player().canSetEnding(position, duration)) setEnding(duration - position);
@@ -4559,6 +4565,7 @@ public class VideoActivity extends PlaybackActivity implements AudioMiniSession.
     }
 
     private void onOpening() {
+        if (service() == null) return;
         long position = player().getPosition();
         long duration = player().getDuration();
         if (player().canSetOpening(position, duration)) setOpening(position);
@@ -6571,12 +6578,14 @@ public class VideoActivity extends PlaybackActivity implements AudioMiniSession.
 
     @Override
     public void onSubtitleClick() {
+        if (service() == null) return;
         SubtitleDialog.create().view(mBinding.exo.getSubtitleView()).player(player()).show(this);
         hideControl();
     }
 
     @Override
     public void onTimeChanged(long time) {
+        if (service() == null) return;
         updateNextEpisodePreload();
         if (!isOwner()) return;
         refreshMpvDecodeText();
@@ -6957,6 +6966,7 @@ public class VideoActivity extends PlaybackActivity implements AudioMiniSession.
 
     @Override
     public void onCasted() {
+        if (service() == null) return;
         clearLyrics();
         clearKaraokeState();
         player().stop();
@@ -6999,7 +7009,7 @@ public class VideoActivity extends PlaybackActivity implements AudioMiniSession.
 
     @Override
     public void onSpeedUp() {
-        if (!player().isPlaying()) return;
+        if (service() == null || !player().isPlaying()) return;
         mBinding.widget.speed.setVisibility(View.VISIBLE);
         mBinding.widget.speed.startAnimation(ResUtil.getAnim(R.anim.forward));
         mBinding.control.action.speed.setText(player().setSpeed(PlayerSetting.getSpeed()));
@@ -7007,6 +7017,7 @@ public class VideoActivity extends PlaybackActivity implements AudioMiniSession.
 
     @Override
     public void onSpeedEnd() {
+        if (service() == null) return;
         mBinding.widget.speed.clearAnimation();
         mBinding.control.action.speed.setText(player().setSpeed(PlayerSetting.getDefaultSpeed()));
         mHistory.setSpeed(player().getSpeed());
@@ -7044,6 +7055,7 @@ public class VideoActivity extends PlaybackActivity implements AudioMiniSession.
 
     @Override
     public void onSeeking(long time) {
+        if (service() == null) return;
         mBinding.widget.action.setImageResource(time > 0 ? R.drawable.ic_widget_forward : R.drawable.ic_widget_rewind);
         mBinding.widget.time.setText(player().getPositionTime(time));
         mBinding.widget.seek.setVisibility(View.VISIBLE);
@@ -7085,6 +7097,7 @@ public class VideoActivity extends PlaybackActivity implements AudioMiniSession.
 
     @Override
     public void onShare(CharSequence title) {
+        if (service() == null) return;
         PlayerHelper.share(this, player().getUrl(), player().getHeaders(), title);
         setRedirect(true);
     }
