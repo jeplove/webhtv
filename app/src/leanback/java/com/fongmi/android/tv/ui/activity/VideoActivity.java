@@ -1068,10 +1068,12 @@ public class VideoActivity extends PlaybackActivity implements CustomKeyDownVod.
             view.setContentDescription(button.title);
             view.setTag(button.id);
             view.setOnClickListener(item -> {
+                if (service() == null) return;
                 player().sendMpvCustomButton(button.id, false);
                 setR1Callback();
             });
             view.setOnLongClickListener(item -> {
+                if (service() == null) return true;
                 player().sendMpvCustomButton(button.id, true);
                 setR1Callback();
                 return true;
@@ -1305,7 +1307,7 @@ public class VideoActivity extends PlaybackActivity implements CustomKeyDownVod.
             NextEpisodePreload.Target target, androidx.media3.common.Player nativePlayer, long now) {
         if (owner == null || nativePlayer == null || mHistory == null || target == null
                 || !com.fongmi.android.tv.setting.PreloadSetting.isNextEpisodePreload()
-                || player() == null || !player().isExo() || player().isRepeatOne() || isAudioOnly() || isMusicLike()) {
+                || service() == null || player() == null || !player().isExo() || player().isRepeatOne() || isAudioOnly() || isMusicLike()) {
             owner.cancelOffsetPreloadVod();
             mNextEpisodePreload.clearOffsetCandidate();
             return;
@@ -1374,12 +1376,12 @@ public class VideoActivity extends PlaybackActivity implements CustomKeyDownVod.
 
     private void resetNextEpisodePreload() {
         mVodEpisodeQueue.cancel();
-        if (player() != null) player().cancelOffsetPreloadVod();
+        if (service() != null) player().cancelOffsetPreloadVod();
         mNextEpisodePreload.reset();
     }
 
     private void fallbackVodEpisodeQueue(com.fongmi.android.tv.playback.vod.VodEpisodeQueue.Cutover cutover, boolean moved) {
-        if (isFinishing() || isDestroyed() || !isOwner() || player() == null || mViewModel == null
+        if (isFinishing() || isDestroyed() || !isOwner() || service() == null || mViewModel == null
                 || !cutover.target().equals(logicalVodQueueTarget())) return;
         resetNextEpisodePreload();
         if (!moved) { onRefresh(); return; }
@@ -6026,14 +6028,16 @@ public class VideoActivity extends PlaybackActivity implements CustomKeyDownVod.
     @Override
     protected void onError(String msg) {
         recordPlayHealth(false, msg);
-        Track.delete(player().getKey());
+        if (service() != null) {
+            Track.delete(player().getKey());
+            player().resetTrack();
+            player().reset();
+            player().stop();
+        }
         mClock.setCallback(null);
         clearLyrics();
         clearKaraokeState();
-        player().resetTrack();
-        player().reset();
         cancelKeySeek();
-        player().stop();
         showError(msg);
         startFlow();
     }
@@ -6045,7 +6049,7 @@ public class VideoActivity extends PlaybackActivity implements CustomKeyDownVod.
             return;
         }
         if (PlayerManager.RELOAD_PREPARED_REFUSED.equals(msg)) {
-            if (player() != null && mViewModel != null && isOwner()
+            if (service() != null && mViewModel != null && isOwner()
                     && player().isCurrentVodResult(mViewModel.getPlayer().getValue())) {
                 if (mHistory != null && player().getPlayer() != null) {
                     long pos = player().getPosition();
