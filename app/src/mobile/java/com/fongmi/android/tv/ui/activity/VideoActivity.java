@@ -279,6 +279,7 @@ public class VideoActivity extends PlaybackActivity implements AudioMiniSession.
     private String mArtworkRequestOwner;
     private Vod mPendingDetailVod;
     private Result mPendingPlayerResult;
+    private boolean mPendingManualEpisodeStart;
     private int mExpectedPlayerTaskId;
     private int mAudioArtworkColor = Color.rgb(55, 45, 68);
     private final Map<String, String> mAudioQueueFlags = new HashMap<>();
@@ -715,6 +716,10 @@ public class VideoActivity extends PlaybackActivity implements AudioMiniSession.
         setPlayerKernel();
         setDecode();
         setLut();
+        if (mPendingManualEpisodeStart) {
+            mPendingManualEpisodeStart = false;
+            player().requestManualEpisodeStart();
+        }
         applyDeferredFullscreenOrientation();
         checkLand();
         if (mAudioMiniMode) AudioMiniSession.INSTANCE.show(this);
@@ -1478,7 +1483,7 @@ public class VideoActivity extends PlaybackActivity implements AudioMiniSession.
             NextEpisodePreload.Target target, androidx.media3.common.Player nativePlayer, long now) {
         if (owner == null || nativePlayer == null || mHistory == null || target == null
                 || !com.fongmi.android.tv.setting.PreloadSetting.isNextEpisodePreload()
-                || player() == null || !player().isExo() || player().isRepeatOne() || isAudioOnly() || isMusicLike()) {
+                || service() == null || player() == null || !player().isExo() || player().isRepeatOne() || isAudioOnly() || isMusicLike()) {
             owner.cancelOffsetPreloadVod();
             mNextEpisodePreload.clearOffsetCandidate();
             return;
@@ -1547,12 +1552,12 @@ public class VideoActivity extends PlaybackActivity implements AudioMiniSession.
 
     private void resetNextEpisodePreload() {
         mVodEpisodeQueue.cancel();
-        if (player() != null) player().cancelOffsetPreloadVod();
+        if (service() != null) player().cancelOffsetPreloadVod();
         mNextEpisodePreload.reset();
     }
 
     private void fallbackVodEpisodeQueue(com.fongmi.android.tv.playback.vod.VodEpisodeQueue.Cutover cutover, boolean moved) {
-        if (isFinishing() || isDestroyed() || !isOwner() || player() == null || mViewModel == null
+        if (isFinishing() || isDestroyed() || !isOwner() || service() == null || mViewModel == null
                 || !cutover.target().equals(logicalVodQueueTarget())) return;
         resetNextEpisodePreload();
         if (!moved) { onRefresh(); return; }
@@ -1942,7 +1947,10 @@ public class VideoActivity extends PlaybackActivity implements AudioMiniSession.
         if (flag != null) setEpisodeAdapter(flag.getEpisodes());
         applyAudioQueueMetadata(item);
         if (isFullscreen()) Notify.show(getString(R.string.play_ready, item.getName()));
-        if (manualStart && player() != null) player().requestManualEpisodeStart();
+        if (manualStart) {
+            if (service() != null) player().requestManualEpisodeStart();
+            else mPendingManualEpisodeStart = true;
+        }
         onRefresh();
     }
 
@@ -2358,6 +2366,7 @@ public class VideoActivity extends PlaybackActivity implements AudioMiniSession.
     }
 
     private void checkPlay() {
+        if (service() == null) return;
         setR1Callback();
         debugPlaybackControl("checkPlay");
         if (player().isPlaying()) onPaused();
@@ -2444,6 +2453,7 @@ public class VideoActivity extends PlaybackActivity implements AudioMiniSession.
     }
 
     private void onSetting() {
+        if (service() == null) return;
         setTrackVisible();
         ControlDialog.create().parent(mBinding).history(mHistory).parse(isUseParse()).player(player()).show(this);
     }
@@ -4336,6 +4346,7 @@ public class VideoActivity extends PlaybackActivity implements AudioMiniSession.
     }
 
     private void onRepeat() {
+        if (service() == null) return;
         player().setRepeatOne(!player().isRepeatOne());
         mBinding.control.action.repeat.setSelected(player().isRepeatOne());
         setAudioRepeatSelected(player().isRepeatOne());
@@ -4343,6 +4354,7 @@ public class VideoActivity extends PlaybackActivity implements AudioMiniSession.
 
     @Override
     public void onRepeatModeChanged(int repeatMode) {
+        if (service() == null) return;
         mBinding.control.action.repeat.setSelected(player().isRepeatOne());
         setAudioRepeatSelected(player().isRepeatOne());
     }
@@ -4445,6 +4457,7 @@ public class VideoActivity extends PlaybackActivity implements AudioMiniSession.
     }
 
     private void onReplay() {
+        if (service() == null) return;
         mHistory.setPosition(C.TIME_UNSET);
         if (player().isEmpty()) onRefresh();
         else player().setMediaItem();
@@ -4463,12 +4476,14 @@ public class VideoActivity extends PlaybackActivity implements AudioMiniSession.
         mVodEpisodeQueue.cancel();
         Flag targetFlag = mFlagAdapter.getItemCount() == 0 ? null : getFlag();
         Episode targetEpisode = targetFlag == null || mEpisodeAdapter.getItemCount() == 0 ? null : getEpisode();
-        var prepared = targetEpisode == null || player() == null ? null : mNextEpisodePreload.takePrepared(
+        var prepared = targetEpisode == null || service() == null ? null : mNextEpisodePreload.takePrepared(
                 player().getPlayer(), getHistoryKey(), getKey(), targetFlag.getFlag(),
                 getEpisodePlayFlag(targetFlag, targetEpisode), targetEpisode.getUrl());
         if (savePrevious) saveHistory();
-        player().stop();
-        player().clear();
+        if (service() != null) {
+            player().stop();
+            player().clear();
+        }
         mClock.setCallback(null);
         clearLyrics();
         clearKaraokeState();
@@ -4551,6 +4566,7 @@ public class VideoActivity extends PlaybackActivity implements AudioMiniSession.
     }
 
     private void onEnding() {
+        if (service() == null) return;
         long position = player().getPosition();
         long duration = player().getDuration();
         if (player().canSetEnding(position, duration)) setEnding(duration - position);
@@ -4569,6 +4585,7 @@ public class VideoActivity extends PlaybackActivity implements AudioMiniSession.
     }
 
     private void onOpening() {
+        if (service() == null) return;
         long position = player().getPosition();
         long duration = player().getDuration();
         if (player().canSetOpening(position, duration)) setOpening(position);
@@ -5051,8 +5068,10 @@ public class VideoActivity extends PlaybackActivity implements AudioMiniSession.
         if (Setting.isIncognito() && mHistory.getKey().equals(getHistoryKey())) mHistory.delete();
         mBinding.control.action.opening.setText(mHistory.getOpening() <= 0 ? getString(R.string.play_op) : Util.timeMs(mHistory.getOpening()));
         mBinding.control.action.ending.setText(mHistory.getEnding() <= 0 ? getString(R.string.play_ed) : Util.timeMs(mHistory.getEnding()));
-        mBinding.control.action.speed.setText(player().setSpeed(PlayerSetting.getDefaultSpeed()));
-        mHistory.setSpeed(player().getSpeed());
+        if (service() != null) {
+            mBinding.control.action.speed.setText(player().setSpeed(PlayerSetting.getDefaultSpeed()));
+            mHistory.setSpeed(player().getSpeed());
+        }
         mHistory.setVodName(item.getName());
         PlaybackEventCollector.get().updateHistory(mHistory);
         setArtwork(getInitialArtwork(item));
@@ -6425,13 +6444,15 @@ public class VideoActivity extends PlaybackActivity implements AudioMiniSession.
     protected void onError(String msg) {
         recordPlayHealth(false, msg);
         mBinding.swipeLayout.setEnabled(true);
-        Track.delete(player().getKey());
+        if (service() != null) {
+            Track.delete(player().getKey());
+            player().resetTrack();
+            player().reset();
+            player().stop();
+        }
         mClock.setCallback(null);
         clearLyrics();
         clearKaraokeState();
-        player().resetTrack();
-        player().reset();
-        player().stop();
         showError(msg);
         startFlow();
     }
@@ -6443,7 +6464,7 @@ public class VideoActivity extends PlaybackActivity implements AudioMiniSession.
             return;
         }
         if (PlayerManager.RELOAD_PREPARED_REFUSED.equals(msg)) {
-            if (player() != null && mViewModel != null && isOwner()
+            if (service() != null && mViewModel != null && isOwner()
                     && player().isCurrentVodResult(mViewModel.getActivePlayerValue())) {
                 if (mHistory != null && player().getPlayer() != null) {
                     long pos = player().getPosition();
@@ -6581,12 +6602,14 @@ public class VideoActivity extends PlaybackActivity implements AudioMiniSession.
 
     @Override
     public void onSubtitleClick() {
+        if (service() == null) return;
         SubtitleDialog.create().view(mBinding.exo.getSubtitleView()).player(player()).show(this);
         hideControl();
     }
 
     @Override
     public void onTimeChanged(long time) {
+        if (service() == null) return;
         updateNextEpisodePreload();
         if (!isOwner()) return;
         refreshMpvDecodeText();
@@ -6967,6 +6990,7 @@ public class VideoActivity extends PlaybackActivity implements AudioMiniSession.
 
     @Override
     public void onCasted() {
+        if (service() == null) return;
         clearLyrics();
         clearKaraokeState();
         player().stop();
@@ -7009,7 +7033,7 @@ public class VideoActivity extends PlaybackActivity implements AudioMiniSession.
 
     @Override
     public void onSpeedUp() {
-        if (!player().isPlaying()) return;
+        if (service() == null || !player().isPlaying()) return;
         if (mSpeedBeforeBoost <= 0f) mSpeedBeforeBoost = player().getSpeed();
         mBinding.widget.speed.setVisibility(View.VISIBLE);
         mBinding.widget.speed.startAnimation(ResUtil.getAnim(R.anim.forward));
@@ -7019,6 +7043,7 @@ public class VideoActivity extends PlaybackActivity implements AudioMiniSession.
 
     @Override
     public void onSpeedEnd() {
+        if (service() == null) return;
         mBinding.widget.speed.clearAnimation();
         float restoreSpeed = mSpeedBeforeBoost > 0f ? mSpeedBeforeBoost : PlayerSetting.getDefaultSpeed();
         mSpeedBeforeBoost = 0f;
@@ -7058,6 +7083,7 @@ public class VideoActivity extends PlaybackActivity implements AudioMiniSession.
 
     @Override
     public void onSeeking(long time) {
+        if (service() == null) return;
         mBinding.widget.action.setImageResource(time > 0 ? R.drawable.ic_widget_forward : R.drawable.ic_widget_rewind);
         mBinding.widget.time.setText(player().getPositionTime(time));
         mBinding.widget.seek.setVisibility(View.VISIBLE);
@@ -7099,6 +7125,7 @@ public class VideoActivity extends PlaybackActivity implements AudioMiniSession.
 
     @Override
     public void onShare(CharSequence title) {
+        if (service() == null) return;
         PlayerHelper.share(this, player().getUrl(), player().getHeaders(), title);
         setRedirect(true);
     }
