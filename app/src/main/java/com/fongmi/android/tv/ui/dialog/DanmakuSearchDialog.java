@@ -384,6 +384,7 @@ public final class DanmakuSearchDialog extends DialogFragment implements Callbac
     }
 
     private void bindEvents() {
+        boolean wideForm = isWideSearchForm();
         keywordView.setOnEditorActionListener((textView, actionId, event) -> {
             if (actionId == EditorInfo.IME_ACTION_SEARCH) search();
             return true;
@@ -392,9 +393,17 @@ public final class DanmakuSearchDialog extends DialogFragment implements Callbac
         episodeView.setNextFocusUpId(keywordView.getId());
         episodeView.setNextFocusDownId(searchView.getId());
         episodeView.setOnEditorActionListener((v, actionId, event) -> { if (actionId != EditorInfo.IME_ACTION_SEARCH) return false; search(); return true; });
-        episodeView.setOnKeyListener((v,keyCode,event) -> KeyUtil.isActionDown(event) && KeyUtil.isDownKey(event) && searchView.requestFocus());
+        episodeView.setOnKeyListener((v, keyCode, event) -> {
+            if (!KeyUtil.isActionDown(event)) return false;
+            if (KeyUtil.isDownKey(event)) return searchView.requestFocus();
+            if (wideForm && KeyUtil.isRightKey(event)) return searchView.requestFocus();
+            if (wideForm && KeyUtil.isLeftKey(event)) return keywordView.requestFocus();
+            return false;
+        });
         keywordView.setOnKeyListener((view, keyCode, event) -> {
-            if (KeyUtil.isActionDown(event) && KeyUtil.isDownKey(event)) return episodeView.requestFocus();
+            if (!KeyUtil.isActionDown(event)) return false;
+            if (KeyUtil.isDownKey(event)) return episodeView.requestFocus();
+            if (wideForm && KeyUtil.isRightKey(event)) return episodeView.requestFocus();
             return false;
         });
         searchView.setOnKeyListener((view, keyCode, event) -> {
