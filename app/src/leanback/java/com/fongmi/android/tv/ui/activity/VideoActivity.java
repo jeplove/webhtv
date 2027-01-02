@@ -6247,6 +6247,7 @@ public class VideoActivity extends PlaybackActivity implements CustomKeyDownVod.
                 mClock.setCallback(this);
                 mKaraokeResultShown = false;
                 recordPlayHealth(true, "");
+                hideError();
                 hideProgress();
                 refreshLyrics();
                 player().reset();
@@ -6269,6 +6270,7 @@ public class VideoActivity extends PlaybackActivity implements CustomKeyDownVod.
         syncKaraokePosition();
         checkAudioPlayImg(isPlaying);
         if (isPlaying) {
+            hideError();
             hideCenter();
         } else if (isPaused()) {
             if (isFullscreen()) showInfo();
